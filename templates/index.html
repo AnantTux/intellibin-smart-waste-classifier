@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IntelliBin | Smart Waste Segregation</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #27ae60;
+            --dark: #2c3e50;
+            --light: #f4f7f6;
+            --accent: #e67e22;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: "Segoe UI", sans-serif;
+            margin: 0;
+            background: var(--light);
+            color: var(--dark);
+            line-height: 1.6;
+        }
+
+        header {
+            background: white;
+            padding: 1rem 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        .hero {
+            padding: 50px 5%;
+            text-align: center;
+            background: linear-gradient(135deg, #27ae60 0%, #16a085 100%);
+            color: white;
+        }
+
+        .hero h1 { margin: 0 0 8px; font-size: clamp(2rem, 5vw, 3rem); }
+        .hero p { margin: 0; }
+        .container { padding: 40px 5%; max-width: 1200px; margin: auto; }
+
+        .trash-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 20px;
+            margin: 30px 0;
+        }
+
+        .trash-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border-bottom: 4px solid transparent;
+            transition: 0.3s;
+        }
+
+        .trash-card.active {
+            border-color: var(--primary);
+            transform: scale(1.05);
+            box-shadow: 0 10px 24px rgba(39,174,96,.17);
+        }
+
+        .trash-card i {
+            font-size: 2.5rem;
+            color: var(--primary);
+            margin-bottom: 10px;
+        }
+
+        .trash-card h3 { margin: 6px 0; }
+
+        .demo-box {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+            align-items: stretch;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            margin-bottom: 50px;
+        }
+
+        .upload-placeholder {
+            position: relative;
+            flex: 1;
+            min-width: 300px;
+            min-height: 300px;
+            overflow: hidden;
+            border: 3px dashed #bdc3c7;
+            border-radius: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: #fafafa;
+            cursor: pointer;
+            text-align: center;
+            transition: .2s;
+        }
+
+        .upload-placeholder:hover,
+        .upload-placeholder.dragging {
+            border-color: var(--primary);
+            background: #f0faf4;
+        }
+
+        .upload-placeholder.has-image {
+            border-style: solid;
+            background: #eef2f0;
+        }
+
+        .upload-placeholder img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .upload-help { padding: 24px; }
+        .upload-help p { color: #7f8c8d; }
+
+        .results-panel {
+            flex: 1;
+            min-width: 300px;
+            padding: 5px 0;
+        }
+
+        .btn-classify, .btn-secondary {
+            border: none;
+            padding: 12px 25px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: bold;
+        }
+
+        .btn-classify {
+            background: var(--primary);
+            color: white;
+            margin-top: 15px;
+        }
+
+        .btn-classify:disabled {
+            background: #a7b6ae;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: white;
+            color: var(--primary);
+            border: 1px solid var(--primary);
+        }
+
+        .remove-image {
+            position: absolute;
+            z-index: 2;
+            top: 10px;
+            right: 10px;
+            width: 38px;
+            height: 38px;
+            padding: 0;
+            color: white;
+            background: rgba(44,62,80,.82);
+            border: 0;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 22px;
+        }
+
+        .confidence-track {
+            height: 10px;
+            background: #eee;
+            border-radius: 5px;
+            margin: 12px 0 22px;
+            overflow: hidden;
+        }
+
+        .confidence-fill {
+            width: 0;
+            height: 100%;
+            background: var(--primary);
+            border-radius: 5px;
+            transition: width .5s ease;
+        }
+
+        .guidance {
+            padding: 14px 16px;
+            margin: 16px 0;
+            color: #22613c;
+            background: #edf9f1;
+            border-left: 5px solid var(--primary);
+            border-radius: 8px;
+        }
+
+        .guidance strong { display: block; }
+
+        .uncertainty {
+            padding: 14px 16px;
+            margin: 16px 0;
+            color: #805312;
+            background: #fff7e6;
+            border-left: 5px solid #f0a128;
+            border-radius: 8px;
+        }
+
+        .uncertainty strong { display: block; }
+
+        .probability-row { margin-top: 10px; }
+        .probability-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: .85rem;
+        }
+
+        .mini-track {
+            height: 6px;
+            overflow: hidden;
+            background: #e7ece9;
+            border-radius: 4px;
+        }
+
+        .mini-fill {
+            height: 100%;
+            background: #59bd7f;
+            border-radius: inherit;
+        }
+
+        .error-message {
+            min-height: 24px;
+            color: #c0392b;
+            font-weight: 600;
+        }
+
+        .feedback-box {
+            padding: 16px;
+            margin-top: 22px;
+            background: #f7f9f8;
+            border: 1px solid #dce5e0;
+            border-radius: 12px;
+        }
+
+        .feedback-box h4 { margin: 0 0 4px; }
+        .feedback-box p { margin: 0 0 12px; color: #7f8c8d; font-size: .86rem; }
+
+        .feedback-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 9px;
+        }
+
+        .feedback-controls select {
+            min-width: 150px;
+            padding: 9px 12px;
+            background: white;
+            border: 1px solid #bdc9c2;
+            border-radius: 8px;
+        }
+
+        .feedback-status {
+            min-height: 20px;
+            margin: 9px 0 0 !important;
+            color: #22613c !important;
+            font-weight: 600;
+        }
+
+        .report-section {
+            background: #fff;
+            padding: 30px;
+            border-radius: 15px;
+            border-left: 8px solid var(--primary);
+        }
+
+        .team-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            font-size: 0.9rem;
+            color: #7f8c8d;
+            margin-top: 15px;
+        }
+
+        footer {
+            text-align: center;
+            padding: 20px;
+            background: var(--dark);
+            color: white;
+        }
+
+        [hidden] { display: none !important; }
+
+        @media (max-width: 700px) {
+            header { padding: .8rem 4%; }
+            header > div:last-child { font-size: .8rem; }
+            .container { padding: 28px 4%; }
+            .demo-box { padding: 18px; }
+            .upload-placeholder, .results-panel { min-width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo"><i class="fas fa-recycle"></i> IntelliBin</div>
+    <div>EPICS Phase-II | VIT Bhopal</div>
+</header>
+
+<section class="hero">
+    <h1>Smart Waste Segregation</h1>
+    <p>Using CNNs to automate waste sorting at the source.</p>
+</section>
+
+<div class="container">
+    <h2>1. Live Demonstration</h2>
+    <div class="demo-box">
+        <div id="drop-zone" class="upload-placeholder" tabindex="0" role="button"
+             aria-label="Select a waste image">
+            <input id="image-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+            <div id="upload-help" class="upload-help">
+                <i class="fas fa-camera fa-3x" style="color:#bdc3c7; margin-bottom:10px;"></i>
+                <p>Ready for input image...</p>
+                <button id="choose-button" class="btn-secondary" type="button">Choose Image</button>
+            </div>
+            <img id="preview" alt="Selected waste image" hidden>
+            <button id="remove-button" class="remove-image" type="button" hidden
+                    aria-label="Remove selected image">×</button>
+        </div>
+
+        <div class="results-panel">
+            <h3>CNN Output Probability</h3>
+            <div id="result-text" style="font-size:1.2rem; color:#7f8c8d;">
+                Awaiting image...
+            </div>
+            <div id="confidence-track" class="confidence-track" hidden>
+                <div id="confidence-fill" class="confidence-fill"></div>
+            </div>
+            <div id="guidance" class="guidance" hidden>
+                <strong id="bin-name"></strong>
+                <span id="disposal-advice"></span>
+            </div>
+            <div id="uncertainty" class="uncertainty" hidden>
+                <strong>Prediction is uncertain</strong>
+                <span id="uncertainty-message"></span>
+            </div>
+            <div id="probabilities"></div>
+            <div id="feedback-box" class="feedback-box" hidden>
+                <h4>Is this prediction wrong?</h4>
+                <p>Choose the correct category to save this example for retraining.</p>
+                <div class="feedback-controls">
+                    <select id="correct-label" aria-label="Correct waste category">
+                        <option value="">Select correct category</option>
+                        <option value="cardboard">Cardboard</option>
+                        <option value="glass">Glass</option>
+                        <option value="metal">Metal</option>
+                        <option value="paper">Paper</option>
+                        <option value="plastic">Plastic</option>
+                        <option value="trash">Trash</option>
+                    </select>
+                    <button id="save-correction" class="btn-secondary" type="button">
+                        Save Correction
+                    </button>
+                </div>
+                <p id="feedback-status" class="feedback-status" role="status"></p>
+            </div>
+            <button id="classify-button" class="btn-classify" type="button" disabled>
+                Run Classification
+            </button>
+            <p id="error-message" class="error-message" role="alert"></p>
+        </div>
+    </div>
+
+    <h2>2. Supported Categories</h2>
+    <div class="trash-grid">
+        <div class="trash-card" data-label="cardboard">
+            <i class="fas fa-box-open"></i><h3>Cardboard</h3>
+        </div>
+        <div class="trash-card" data-label="glass">
+            <i class="fas fa-wine-bottle"></i><h3>Glass</h3>
+        </div>
+        <div class="trash-card" data-label="metal">
+            <i class="fas fa-tools"></i><h3>Metal</h3>
+        </div>
+        <div class="trash-card" data-label="paper">
+            <i class="fas fa-file-lines"></i><h3>Paper</h3>
+        </div>
+        <div class="trash-card" data-label="plastic">
+            <i class="fas fa-bottle-water"></i><h3>Plastic</h3>
+        </div>
+        <div class="trash-card" data-label="trash">
+            <i class="fas fa-dumpster"></i><h3>Trash</h3>
+        </div>
+    </div>
+
+    <h2>3. Phase-II Project Report</h2>
+    <div class="report-section">
+        <h3>Objective &amp; Motivation</h3>
+        <p>
+            Democratizing access to advanced waste technology by implementing a
+            cost-effective classification system for smart homes and offices.
+        </p>
+
+        <h3>Model Statistics</h3>
+        <ul>
+            <li><strong>Test Accuracy:</strong> 87.27%</li>
+            <li><strong>Architecture:</strong> MobileNetV2 transfer learning</li>
+            <li><strong>Classes:</strong> Cardboard, glass, metal, paper, plastic and trash</li>
+        </ul>
+
+        <h3>Project Team</h3>
+        <div class="team-grid">
+            <span>Anant Kaurav</span><span>Ayush Raj Verma</span>
+            <span>Sourabh Naidu</span><span>Harsh Chugh</span>
+            <span>Kunsh Viraj Singh Guleria</span><span>Vanshraj Thakur</span>
+        </div>
+    </div>
+</div>
+
+<footer>
+    <p>&copy; 2026 VIT Bhopal University | Madhya Pradesh</p>
+</footer>
+
+<script>
+    const input = document.getElementById("image-input");
+    const dropZone = document.getElementById("drop-zone");
+    const chooseButton = document.getElementById("choose-button");
+    const removeButton = document.getElementById("remove-button");
+    const preview = document.getElementById("preview");
+    const uploadHelp = document.getElementById("upload-help");
+    const classifyButton = document.getElementById("classify-button");
+    const resultText = document.getElementById("result-text");
+    const errorMessage = document.getElementById("error-message");
+    let selectedFile = null;
+    let previewUrl = null;
+    let lastPrediction = null;
+
+    function openPicker() { input.click(); }
+
+    function setFile(file) {
+        errorMessage.textContent = "";
+        if (!file || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+            errorMessage.textContent = "Please choose a JPG, PNG, or WebP image.";
+            return;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+            errorMessage.textContent = "Maximum image size is 10 MB.";
+            return;
+        }
+
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        selectedFile = file;
+        previewUrl = URL.createObjectURL(file);
+        preview.src = previewUrl;
+        preview.hidden = false;
+        uploadHelp.hidden = true;
+        removeButton.hidden = false;
+        classifyButton.disabled = false;
+        dropZone.classList.add("has-image");
+        resultText.textContent = "Image ready for classification.";
+    }
+
+    function clearImage(event) {
+        if (event) event.stopPropagation();
+        selectedFile = null;
+        input.value = "";
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = null;
+        preview.hidden = true;
+        preview.removeAttribute("src");
+        uploadHelp.hidden = false;
+        removeButton.hidden = true;
+        classifyButton.disabled = true;
+        dropZone.classList.remove("has-image");
+        resultText.textContent = "Awaiting image...";
+        document.getElementById("confidence-track").hidden = true;
+        document.getElementById("guidance").hidden = true;
+        document.getElementById("uncertainty").hidden = true;
+        document.getElementById("feedback-box").hidden = true;
+        document.getElementById("correct-label").value = "";
+        document.getElementById("feedback-status").textContent = "";
+        document.getElementById("probabilities").innerHTML = "";
+        document.querySelectorAll(".trash-card").forEach(card => card.classList.remove("active"));
+        lastPrediction = null;
+    }
+
+    chooseButton.addEventListener("click", event => {
+        event.stopPropagation();
+        openPicker();
+    });
+    dropZone.addEventListener("click", event => {
+        if (event.target !== removeButton) openPicker();
+    });
+    dropZone.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            openPicker();
+        }
+    });
+    input.addEventListener("change", () => setFile(input.files[0]));
+    removeButton.addEventListener("click", clearImage);
+
+    ["dragenter", "dragover"].forEach(name => {
+        dropZone.addEventListener(name, event => {
+            event.preventDefault();
+            dropZone.classList.add("dragging");
+        });
+    });
+    ["dragleave", "drop"].forEach(name => {
+        dropZone.addEventListener(name, event => {
+            event.preventDefault();
+            dropZone.classList.remove("dragging");
+        });
+    });
+    dropZone.addEventListener("drop", event => setFile(event.dataTransfer.files[0]));
+
+    classifyButton.addEventListener("click", async () => {
+        if (!selectedFile) return;
+
+        const formData = new FormData();
+        formData.append("image", selectedFile);
+        classifyButton.disabled = true;
+        classifyButton.textContent = "Processing Image...";
+        resultText.textContent = "Running MobileNetV2 classification...";
+        errorMessage.textContent = "";
+
+        try {
+            const response = await fetch("/api/predict", {
+                method: "POST",
+                body: formData
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || "Classification failed.");
+            showResult(data);
+        } catch (error) {
+            errorMessage.textContent = error.message;
+            resultText.textContent = "Classification could not be completed.";
+        } finally {
+            classifyButton.disabled = false;
+            classifyButton.textContent = "Run Classification";
+        }
+    });
+
+    function showResult(data) {
+        lastPrediction = data;
+        const label = data.prediction.label;
+        const displayLabel = label.charAt(0).toUpperCase() + label.slice(1);
+        resultText.innerHTML =
+            `<strong>Detected:</strong> ${displayLabel}<br>` +
+            `<strong>Confidence:</strong> ${data.prediction.confidence.toFixed(1)}%`;
+
+        const track = document.getElementById("confidence-track");
+        track.hidden = false;
+        document.getElementById("confidence-fill").style.width =
+            `${data.prediction.confidence}%`;
+
+        document.getElementById("guidance").hidden = false;
+        document.getElementById("bin-name").textContent = data.guidance.bin;
+        document.getElementById("disposal-advice").textContent = data.guidance.advice;
+
+        const uncertainty = document.getElementById("uncertainty");
+        uncertainty.hidden = !data.uncertain;
+        if (data.uncertain) {
+            const secondName = data.runner_up.label.charAt(0).toUpperCase() +
+                data.runner_up.label.slice(1);
+            document.getElementById("uncertainty-message").textContent =
+                `The next likely category is ${secondName} at ` +
+                `${data.runner_up.confidence.toFixed(1)}%. Check the material before disposal.`;
+        }
+
+        const probabilities = document.getElementById("probabilities");
+        probabilities.innerHTML = "";
+        data.probabilities.forEach(item => {
+            const name = item.label.charAt(0).toUpperCase() + item.label.slice(1);
+            const row = document.createElement("div");
+            row.className = "probability-row";
+            row.innerHTML =
+                `<div class="probability-label"><span>${name}</span>` +
+                `<strong>${item.confidence.toFixed(1)}%</strong></div>` +
+                `<div class="mini-track"><div class="mini-fill" ` +
+                `style="width:${Math.max(item.confidence, 1)}%"></div></div>`;
+            probabilities.appendChild(row);
+        });
+
+        document.querySelectorAll(".trash-card").forEach(card => {
+            card.classList.toggle("active", card.dataset.label === label);
+        });
+
+        document.getElementById("feedback-box").hidden = false;
+        document.getElementById("correct-label").value = "";
+        document.getElementById("feedback-status").textContent = "";
+    }
+
+    document.getElementById("save-correction").addEventListener("click", async () => {
+        const correctLabel = document.getElementById("correct-label").value;
+        const status = document.getElementById("feedback-status");
+        const button = document.getElementById("save-correction");
+
+        if (!correctLabel) {
+            status.textContent = "Select the correct category first.";
+            return;
+        }
+        if (!selectedFile || !lastPrediction) {
+            status.textContent = "Run classification before saving a correction.";
+            return;
+        }
+        if (correctLabel === lastPrediction.prediction.label) {
+            status.textContent = "That is already the predicted category.";
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("image", selectedFile);
+        formData.append("correct_label", correctLabel);
+        formData.append("predicted_label", lastPrediction.prediction.label);
+        formData.append("confidence", lastPrediction.prediction.confidence);
+
+        button.disabled = true;
+        status.textContent = "Saving correction...";
+        try {
+            const response = await fetch("/api/feedback", {
+                method: "POST",
+                body: formData
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || "Correction could not be saved.");
+            status.textContent = data.message;
+        } catch (error) {
+            status.textContent = error.message;
+        } finally {
+            button.disabled = false;
+        }
+    });
+</script>
+
+</body>
+</html>

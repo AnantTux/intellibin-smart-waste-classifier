@@ -1,0 +1,39 @@
+# Python environment and generated files
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Private local data and archived submission material
+useless/
+feedback_dataset/
+Old Docs for project submission/
+Signatures/
+
+# Private reports and identifying submission documents
+*.docx
+*.pdf
+*.xlsx
+*.pptx
+WhatsApp Image*
+
+# Local secrets and credentials
+.env
+.env.*
+!.env.example
+kaggle.json
+access_token
+*.pem
+*.key
+
+# Editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# The public model files are intentionally NOT ignored:
+# intellibin_final.keras
+# intellibin_model.tflite
+# labels.txt
