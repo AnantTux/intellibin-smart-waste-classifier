@@ -31,8 +31,7 @@ model training is not required to run the application.
 
 ## Installation
 
-The project can be installed in any folder. You do **not** need a
-`D:\Project (EPICS)` directory.
+The project can be installed in any directory.
 
 ### Windows — PowerShell
 
